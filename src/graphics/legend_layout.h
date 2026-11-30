@@ -25,6 +25,7 @@
 #include <QFontMetrics>
 #include <QPoint>
 #include <QString>
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -41,7 +42,7 @@ struct LegendLayoutResult
     int last_row_y = 0;
 };
 
-LegendLayoutResult ComputeCenteredLegendLayout(
+inline LegendLayoutResult ComputeCenteredLegendLayout(
     const std::vector<LegendLayoutItem>& items,
     const QFontMetrics& fm,
     int total_width,
@@ -49,4 +50,44 @@ LegendLayoutResult ComputeCenteredLegendLayout(
     int right_limit,
     int start_y,
     int margin
-);
+)
+{
+    LegendLayoutResult result;
+    result.last_row_y = start_y;
+    if (items.empty()) return result;
+
+    const int font_height = fm.height();
+    struct Row
+    {
+        std::vector<std::pair<size_t, int>> entries;
+        int total_item_width = 0;
+    };
+    std::vector<Row> rows(1);
+
+    for (const auto& item : items)
+    {
+        const int item_width = font_height * 3 / 2 + fm.horizontalAdvance(item.label);
+        Row& cur = rows.back();
+        if (!cur.entries.empty() && left_x + cur.total_item_width + item_width > right_limit)
+        {
+            rows.emplace_back();
+        }
+        rows.back().entries.emplace_back(item.index, item_width);
+        rows.back().total_item_width += item_width;
+    }
+
+    int y = start_y;
+    for (size_t r = 0; r < rows.size(); ++r)
+    {
+        const Row& row = rows[r];
+        int x = std::max(left_x, (total_width - row.total_item_width) / 2);
+        for (const auto& [idx, item_width] : row.entries)
+        {
+            result.positions.emplace_back(idx, QPoint(x, y));
+            x += item_width;
+        }
+        result.last_row_y = y;
+        if (r + 1 < rows.size()) y += font_height + margin;
+    }
+    return result;
+}

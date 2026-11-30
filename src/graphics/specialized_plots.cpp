@@ -410,6 +410,7 @@ void CounterPlotView::UpdateDerivedCounters(const std::string& derivedDefinition
         if (derived_count == 0)
         {
             updateLayoutMetrics();
+            updateGeometry();
             update();
             return;
         }
@@ -426,6 +427,7 @@ void CounterPlotView::UpdateDerivedCounters(const std::string& derivedDefinition
         if (!derivedmanager->context().hasCounter("SCLOCK"))
         {
             updateLayoutMetrics();
+            updateGeometry();
             update();
             return;
         }
@@ -435,6 +437,7 @@ void CounterPlotView::UpdateDerivedCounters(const std::string& derivedDefinition
     {
         RCV_LOG();
         updateLayoutMetrics();
+        updateGeometry();
         update();
         return;
     }
@@ -447,6 +450,7 @@ void CounterPlotView::UpdateDerivedCounters(const std::string& derivedDefinition
     }
 
     updateLayoutMetrics();
+    updateGeometry();
     update();
 }
 

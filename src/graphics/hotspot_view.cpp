@@ -230,7 +230,10 @@ void HotspotView::paintEvent(QPaintEvent* event)
 
         for (int y = 0; y <= num_divs; y++)
             painter.drawLine(
-                left_side_x + bar_width / 2, start_y - ystep * y, width() - bar_width / 2, start_y - ystep * y
+                left_side_x + bar_width / 2,
+                start_y - ystep * y,
+                width() - margin - bar_width / 2,
+                start_y - ystep * y
             );
 
         pen.setColor(WindowColors::textColor());
