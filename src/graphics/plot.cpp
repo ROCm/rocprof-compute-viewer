@@ -21,12 +21,12 @@
 // SOFTWARE.
 
 #include "plot.h"
-#include <QResizeEvent>
 #include <QWheelEvent>
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include "config/config.hpp"
+#include "graphics/legend_layout.h"
 #include "mainwindow.h"
 #include "util/custom_layouts.h"
 #include "wave/scroll.h"
@@ -173,7 +173,7 @@ PlotGraph::PlotGraph(int _penwidth, QWidget* parent) : BasePlotWidget(parent), p
     QPalette pal = QPalette();
     pal.setColor(QPalette::Window, WindowColors::GraphBkg());
     setPalette(pal);
-    updateLayoutMetrics();
+    updateFontMetrics();
 }
 
 QFont PlotGraph::plotFont() const
@@ -183,42 +183,11 @@ QFont PlotGraph::plotFont() const
     return font;
 }
 
-LegendLayoutResult PlotGraph::computeLegendForWidth(int available_width, const QFontMetrics& fm, int plot_left) const
-{
-    std::vector<LegendLayoutItem> items;
-    items.reserve(curves.size());
-    for (size_t i = 0; i < curves.size(); ++i)
-        if (!curves[i].disabled) items.push_back({i, QString::fromStdString(curves[i].shortname)});
-    return ComputeCenteredLegendLayout(items, fm, available_width, plot_left, available_width - margin, margin, margin);
-}
-
-void PlotGraph::updateLayoutMetrics()
+void PlotGraph::updateFontMetrics()
 {
     const QFontMetrics fm(plotFont());
     left_space = std::max(50, fm.horizontalAdvance("999.9M") + 2 * margin + ticksize);
     bottom_space = std::max(20, fm.height() + 2 * margin);
-    const int available_width = width() > 0 ? width() : 640;
-    const LegendLayoutResult legend = computeLegendForWidth(available_width, fm, left_space);
-    legend_positions = legend.positions;
-    top_space = std::max(35, legend.last_row_y + 2 * fm.height() + margin);
-}
-
-QSize PlotGraph::sizeHint() const
-{
-    const QSize base = BasePlotWidget::sizeHint();
-    return QSize(std::max(base.width(), 300), std::max(base.height(), top_space + bottom_space + 120));
-}
-
-void PlotGraph::resizeEvent(QResizeEvent* event)
-{
-    BasePlotWidget::resizeEvent(event);
-    if (event->oldSize() != event->size()) updateLayoutMetrics();
-}
-
-void PlotGraph::changeEvent(QEvent* event)
-{
-    BasePlotWidget::changeEvent(event);
-    if (event->type() == QEvent::FontChange) updateLayoutMetrics();
 }
 
 void PlotGraph::wheelEvent(QWheelEvent* ev)
@@ -298,6 +267,8 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     const QFont font = plotFont();
     painter.setFont(font);
     const QFontMetrics fm(font);
+    left_space = std::max(50, fm.horizontalAdvance("999.9M") + 2 * margin + ticksize);
+    bottom_space = std::max(20, fm.height() + 2 * margin);
     const bool range_aligned = applyAlignedRange();
 
     painter.fillRect(rect(), bkgcolor);
@@ -323,6 +294,18 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     double ymax = 1E-3;
     for (auto& curve : curves)
         if (!curve.disabled) ymax = std::max(ymax, curve.ymax);
+
+    std::vector<LegendLayoutItem> legend_items;
+    legend_items.reserve(curves.size());
+    for (size_t i = 0; i < curves.size(); ++i)
+        if (!curves[i].disabled) legend_items.push_back({i, QString::fromStdString(curves[i].shortname)});
+    const int min_plot_height = std::max(80, height() / 2);
+    const int max_last_row_y = height() - bottom_space - min_plot_height - 2 * fm.height() - margin;
+    const int row_step = std::max(1, fm.height() + margin);
+    const int max_legend_rows = max_last_row_y >= margin ? 1 + (max_last_row_y - margin) / row_step : 1;
+    const LegendLayoutResult legend =
+        ComputeCenteredLegendLayout(legend_items, fm, left_space, width() - margin, margin, margin, max_legend_rows);
+    const int top_space = std::max(35, legend.last_row_y + 2 * fm.height() + margin);
 
     int start_y = height() - bottom_space;
     const bool has_plot_area = start_y > top_space && width() > left_space + margin;
@@ -441,7 +424,7 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     painter.setPen(pen);
     int font_height = fm.height();
 
-    for (const auto& [idx, pos] : legend_positions)
+    for (const auto& [idx, pos] : legend.positions)
     {
         if (idx >= curves.size()) continue;
         const auto& data = curves[idx];
@@ -450,6 +433,8 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
         );
         painter.drawText(pos.x() + font_height, pos.y() + fm.ascent(), data.shortname.c_str());
     }
+    if (!legend.overflow_label.isEmpty())
+        painter.drawText(legend.overflow_pos.x(), legend.overflow_pos.y() + fm.ascent(), legend.overflow_label);
 
     if (has_plot_area)
     {
@@ -497,8 +482,6 @@ void PlotGraph::AddData(std::string name, QColor color, std::vector<WeightedPoin
     curve.color = color;
     curve.SetData(std::move(data));
 
-    updateLayoutMetrics();
-    updateGeometry();
     update();
 };
 

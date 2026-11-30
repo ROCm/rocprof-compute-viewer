@@ -32,6 +32,7 @@
 #include <QMessageBox>
 #include <QPainterPath>
 #include <QScrollArea>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
@@ -42,7 +43,6 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
-#include <cctype>
 #include <iostream>
 #include <optional>
 #include <set>
@@ -487,7 +487,6 @@ double MainWindow::painterScale() const { return getScaling(); }
 void MainWindow::listingChanged()
 {
     current_search_pos = -1;
-    last_search_term.clear();
     if (label_minimap) label_minimap->Populate();
 }
 
@@ -503,16 +502,10 @@ void MainWindow::updateFont()
     updateGeometry();
     for (auto* plot : findChildren<PlotGraph*>())
     {
-        plot->updateLayoutMetrics();
-        plot->updateGeometry();
+        plot->updateFontMetrics();
         plot->update();
     }
-    for (auto* view : findChildren<HotspotView*>())
-    {
-        view->updateLayoutMetrics();
-        view->updateGeometry();
-        view->update();
-    }
+    for (auto* view : findChildren<HotspotView*>()) view->update();
 
     if (ui->tabWidget)
     {
@@ -534,8 +527,11 @@ int MainWindow::_scaling_var = 1;
 
 void MainWindow::getScaling(QPainter& painter)
 {
-    if (painter.device() && painter.device()->devType() == QInternal::Widget)
+    static bool capture = [&]()
+    {
         _paint_scale = 1.0 / painter.device()->devicePixelRatio();
+        return true;
+    }();
     painter.scale(getScaling(), getScaling());
 }
 
@@ -2229,7 +2225,6 @@ void MainWindow::SetSearchText(const std::string& text)
 void MainWindow::selectInstruction(const ASMLine& instruction)
 {
     SetSearchText(instruction.getStdText());
-    last_search_term = instruction.getStdText();
     current_search_pos = instruction.line_number;
 
     const int64_t clock = WaveInstance::GetMainClock(instruction.line_number, iteration_current.second);
@@ -2272,11 +2267,6 @@ void MainWindow::DoSearch(bool forward)
     }
     const std::string to_search = ui->search_edit->displayText().toStdString();
     if (to_search.empty()) return;
-    if (to_search != last_search_term)
-    {
-        last_search_term = to_search;
-        current_search_pos = forward ? -1 : 0x7FFFFFFF;
-    }
 
     auto matches_line = [&](const ASMCodeline& line)
     {
@@ -2297,23 +2287,26 @@ void MainWindow::DoSearch(bool forward)
         return it != text.end();
     };
 
+    auto find_in = [&](auto first, auto last) -> std::optional<int>
+    {
+        for (auto it = first; it != last; ++it)
+            if (it->second && matches_line(*it->second)) return it->first;
+        return std::nullopt;
+    };
+
     const auto& map = ASMCodeline::line_map;
     std::optional<int> matched_line;
     if (forward)
     {
         auto start = map.upper_bound(current_search_pos);
-        for (auto it = start; it != map.end() && !matched_line; ++it)
-            if (it->second && matches_line(*it->second)) matched_line = it->first;
-        for (auto it = map.begin(); it != start && !matched_line; ++it)
-            if (it->second && matches_line(*it->second)) matched_line = it->first;
+        matched_line = find_in(start, map.end());
+        if (!matched_line) matched_line = find_in(map.begin(), start);
     }
     else
     {
-        auto start = map.lower_bound(current_search_pos);
-        for (auto it = std::make_reverse_iterator(start); it != map.rend() && !matched_line; ++it)
-            if (it->second && matches_line(*it->second)) matched_line = it->first;
-        for (auto it = map.rbegin(); it != std::make_reverse_iterator(start) && !matched_line; ++it)
-            if (it->second && matches_line(*it->second)) matched_line = it->first;
+        auto rstart = std::make_reverse_iterator(map.lower_bound(current_search_pos));
+        matched_line = find_in(rstart, map.rend());
+        if (!matched_line) matched_line = find_in(map.rbegin(), rstart);
     }
 
     if (matched_line)

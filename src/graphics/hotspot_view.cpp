@@ -24,7 +24,6 @@
 #include <wave/token.h>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QResizeEvent>
 #include <sstream>
 #include <unordered_map>
 #include <vector>
@@ -32,6 +31,7 @@
 #include "code/qcodelist.h"
 #include "config/config.hpp"
 #include "data/wavemanager.h"
+#include "graphics/legend_layout.h"
 #include "mainwindow.h"
 #include "util/memtracker.h"
 
@@ -54,7 +54,6 @@ code_begin(_begin), code_end(_end), max_value(_max_value)
 
     setMouseTracking(true);
     setAttribute(Qt::WA_AlwaysShowToolTips, true);
-    updateLayoutMetrics();
 }
 
 void HotspotView::Add(const TokenMap& tokens)
@@ -82,61 +81,6 @@ void HotspotView::Compile()
             for (int64_t value : bin.cycles) acc += value;
             max_value = std::max(max_value, 1.04 * acc);
         }
-    updateLayoutMetrics();
-    updateGeometry();
-}
-
-LegendLayoutResult HotspotView::computeLegendForWidth(int available_width, const QFontMetrics& legend_metrics) const
-{
-    const int margin = 8;
-    std::vector<LegendLayoutItem> items;
-    for (size_t i = 0; i < Config::TokenColors().size(); i++)
-    {
-        bool enabled = false;
-        for (const auto& bin : bins)
-            if (i < bin.cycles.size() && bin.cycles.at(i) > 0) enabled = true;
-        if (enabled) items.push_back({i, QString::fromStdString(Config::TokenColors().at(i).name)});
-    }
-    return ComputeCenteredLegendLayout(
-        items, legend_metrics, available_width, margin, available_width - margin, margin, margin
-    );
-}
-
-void HotspotView::updateLayoutMetrics()
-{
-    const int margin = 8;
-    const int top_font_value = std::max(1, MainWindow::font() + IF_QT6_ELSE(1, 0));
-    const int bottom_font_value = std::max(1, MainWindow::font() - IF_QT6_ELSE(0, 2));
-    QFont font = MainWindow::default_font.isEmpty() ? this->font() : QFont(MainWindow::default_font);
-    font.setPointSize(top_font_value);
-    const QFontMetrics legend_metrics(font);
-    const int available_width = width() > 0 ? width() : 640;
-    const LegendLayoutResult legend = computeLegendForWidth(available_width, legend_metrics);
-    legend_positions = legend.positions;
-
-    font.setPointSize(bottom_font_value);
-    const QFontMetrics label_metrics(font);
-    bottom_space = margin * 3 + 2 * label_metrics.height();
-    top_space = legend.last_row_y + legend_metrics.height() + label_metrics.height() + margin;
-    left_side_x = std::max(40, label_metrics.horizontalAdvance("999.9M") + 2 * margin);
-}
-
-QSize HotspotView::sizeHint() const
-{
-    const QSize base = BaseHistogramWidget::sizeHint();
-    return QSize(std::max(base.width(), 300), std::max(base.height(), top_space + bottom_space + 120));
-}
-
-void HotspotView::resizeEvent(QResizeEvent* event)
-{
-    BaseHistogramWidget::resizeEvent(event);
-    if (event->oldSize() != event->size()) updateLayoutMetrics();
-}
-
-void HotspotView::changeEvent(QEvent* event)
-{
-    BaseHistogramWidget::changeEvent(event);
-    if (event->type() == QEvent::FontChange) updateLayoutMetrics();
 }
 
 // Highlights first and last line
@@ -205,6 +149,25 @@ void HotspotView::paintEvent(QPaintEvent* event)
     font.setPointSize(bottom_font_value);
     const QFontMetrics labelMetrics(font);
 
+    const int left_side_x = std::max(40, labelMetrics.horizontalAdvance("999.9M") + 2 * margin);
+    const int bottom_space = margin * 3 + 2 * labelMetrics.height();
+    std::vector<LegendLayoutItem> legend_items;
+    for (size_t i = 0; i < Config::TokenColors().size(); i++)
+    {
+        bool enabled = false;
+        for (const auto& bin : bins)
+            if (i < bin.cycles.size() && bin.cycles.at(i) > 0) enabled = true;
+        if (enabled) legend_items.push_back({i, QString::fromStdString(Config::TokenColors().at(i).name)});
+    }
+    const int min_plot_height = std::max(80, height() / 2);
+    const int max_last_row_y = height() - bottom_space - min_plot_height - font_height - labelMetrics.height() - margin;
+    const int row_step = std::max(1, font_height + margin);
+    const int max_legend_rows = max_last_row_y >= margin ? 1 + (max_last_row_y - margin) / row_step : 1;
+    const LegendLayoutResult legend = ComputeCenteredLegendLayout(
+        legend_items, legendMetrics, left_side_x, width() - margin, margin, margin, max_legend_rows
+    );
+    const int top_space = legend.last_row_y + font_height + labelMetrics.height() + margin;
+
     int start_y = height() - bottom_space;
     int width_x = std::max(0, width() - left_side_x - margin);
     const bool has_plot_area = start_y > top_space && width_x > 0;
@@ -230,10 +193,7 @@ void HotspotView::paintEvent(QPaintEvent* event)
 
         for (int y = 0; y <= num_divs; y++)
             painter.drawLine(
-                left_side_x + bar_width / 2,
-                start_y - ystep * y,
-                width() - margin - bar_width / 2,
-                start_y - ystep * y
+                left_side_x + bar_width / 2, start_y - ystep * y, width() - margin - bar_width / 2, start_y - ystep * y
             );
 
         pen.setColor(WindowColors::textColor());
@@ -333,7 +293,7 @@ void HotspotView::paintEvent(QPaintEvent* event)
     pen.setColor(WindowColors::textColor());
     painter.setPen(pen);
 
-    for (const auto& [index, pos] : legend_positions)
+    for (const auto& [index, pos] : legend.positions)
     {
         if (index >= Config::TokenColors().size()) continue;
         const auto& color = Config::TokenColors().at(index);
@@ -342,4 +302,8 @@ void HotspotView::paintEvent(QPaintEvent* event)
         );
         painter.drawText(pos.x() + font_height, pos.y() + legendMetrics.ascent(), color.name.c_str());
     }
+    if (!legend.overflow_label.isEmpty())
+        painter.drawText(
+            legend.overflow_pos.x(), legend.overflow_pos.y() + legendMetrics.ascent(), legend.overflow_label
+        );
 }
