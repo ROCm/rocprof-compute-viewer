@@ -173,8 +173,7 @@ LegendLayoutResult ComputeCenteredLegendLayout(
     int left_x,
     int right_limit,
     int start_y,
-    int margin,
-    int max_rows
+    int margin
 )
 {
     LegendLayoutResult result;
@@ -201,9 +200,8 @@ LegendLayoutResult ComputeCenteredLegendLayout(
         rows.back().total_item_width += item_width;
     }
 
-    const size_t row_limit = max_rows > 0 ? std::min<size_t>(rows.size(), static_cast<size_t>(max_rows)) : rows.size();
     int y = start_y;
-    for (size_t r = 0; r < row_limit; ++r)
+    for (size_t r = 0; r < rows.size(); ++r)
     {
         const Row& row = rows[r];
         int x = std::max(left_x, (total_width - row.total_item_width) / 2);
@@ -213,7 +211,7 @@ LegendLayoutResult ComputeCenteredLegendLayout(
             x += item_width;
         }
         result.last_row_y = y;
-        if (r + 1 < row_limit) y += font_height + margin;
+        if (r + 1 < rows.size()) y += font_height + margin;
     }
     return result;
 }
@@ -235,17 +233,13 @@ QFont PlotGraph::plotFont() const
     return font;
 }
 
-LegendLayoutResult PlotGraph::computeLegendForWidth(
-    int available_width, const QFontMetrics& fm, int plot_left, int max_rows
-) const
+LegendLayoutResult PlotGraph::computeLegendForWidth(int available_width, const QFontMetrics& fm, int plot_left) const
 {
     std::vector<LegendLayoutItem> items;
     items.reserve(curves.size());
     for (size_t i = 0; i < curves.size(); ++i)
         if (!curves[i].disabled) items.push_back({i, QString::fromStdString(curves[i].shortname)});
-    return ComputeCenteredLegendLayout(
-        items, fm, available_width, plot_left, available_width - margin, margin, margin, max_rows
-    );
+    return ComputeCenteredLegendLayout(items, fm, available_width, plot_left, available_width - margin, margin, margin);
 }
 
 void PlotGraph::updateLayoutMetrics()
@@ -254,15 +248,7 @@ void PlotGraph::updateLayoutMetrics()
     left_space = std::max(50, fm.horizontalAdvance("999.9M") + 2 * margin + ticksize);
     bottom_space = std::max(20, fm.height() + 2 * margin);
     const int available_width = width() > 0 ? width() : 640;
-    int max_legend_rows = 0;
-    if (height() > 0)
-    {
-        const int row_step = std::max(1, fm.height() + margin);
-        const int min_plot_height = std::max(40, 2 * fm.height());
-        const int available_top = height() - bottom_space - min_plot_height;
-        max_legend_rows = std::max(1, available_top / row_step - 1);
-    }
-    const LegendLayoutResult legend = computeLegendForWidth(available_width, fm, left_space, max_legend_rows);
+    const LegendLayoutResult legend = computeLegendForWidth(available_width, fm, left_space);
     legend_positions = legend.positions;
     top_space = std::max(35, legend.last_row_y + 2 * fm.height() + margin);
 }

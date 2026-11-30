@@ -199,10 +199,10 @@ void HotspotView::paintEvent(QPaintEvent* event)
     const QFontMetrics labelMetrics(font);
 
     int start_y = height() - bottom_space;
-    const bool has_plot_area = start_y > top_space;
+    int width_x = std::max(0, width() - left_side_x - margin);
+    const bool has_plot_area = start_y > top_space && width_x > 0;
     const int plot_height = std::max(1, start_y - top_space);
     int num_divs = std::max(1, plot_height / std::max(80, 2 * labelMetrics.height()));
-    int width_x = std::max(0, width() - left_side_x - margin);
     double bar_width = width_x / (2 * bins.size() + 1.0);
     double bar_wid_multiplier = 1.25;
 
