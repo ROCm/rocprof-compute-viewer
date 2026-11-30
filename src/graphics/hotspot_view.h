@@ -72,7 +72,9 @@ protected:
     std::vector<HotspotBin> bins;
 
 private:
-    LegendLayoutResult computeLegendForWidth(int available_width, const QFontMetrics& legend_metrics) const;
+    LegendLayoutResult computeLegendForWidth(
+        int available_width, const QFontMetrics& legend_metrics, int max_rows = 0
+    ) const;
     std::vector<std::pair<size_t, QPoint>> legend_positions;
     int top_space = 35;
     int bottom_space = 35;

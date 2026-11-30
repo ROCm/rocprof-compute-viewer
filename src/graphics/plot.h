@@ -24,6 +24,7 @@
 
 #include <QPainter>
 #include <QtWidgets/QWidget>
+#include <algorithm>
 #include "graphics/legend_layout.h"
 
 #ifdef RCV_DISABLE_OPENGL
@@ -83,7 +84,7 @@ public:
     ~PlotGraph(){};
 
     void AddData(std::string name, QColor color, std::vector<WeightedPoint>&& data);
-    inline int smallwidth() const { return width() - left_space - margin; }
+    inline int smallwidth() const { return std::max(1, width() - left_space - margin); }
     inline double scaledwidth() const { return smallwidth() * xscale; }
     inline double posToPixel(double x) const { return left_space + (x + xoffset) * scaledwidth() / xmax; }
     inline double pixelToPos(double x) const { return (x - left_space) * xmax / scaledwidth() - xoffset; }
@@ -159,7 +160,9 @@ protected:
 
 private:
     QFont plotFont() const;
-    LegendLayoutResult computeLegendForWidth(int available_width, const QFontMetrics& fm, int plot_left) const;
+    LegendLayoutResult computeLegendForWidth(
+        int available_width, const QFontMetrics& fm, int plot_left, int max_rows = 0
+    ) const;
     std::vector<std::pair<size_t, QPoint>> legend_positions;
     int bottom_space = 20;
     int top_space = 35;

@@ -169,7 +169,8 @@ LegendLayoutResult ComputeCenteredLegendLayout(
     int left_x,
     int right_limit,
     int start_y,
-    int margin
+    int margin,
+    int max_rows
 )
 {
     LegendLayoutResult result;
@@ -196,8 +197,9 @@ LegendLayoutResult ComputeCenteredLegendLayout(
         rows.back().total_item_width += item_width;
     }
 
+    const size_t row_limit = max_rows > 0 ? std::min<size_t>(rows.size(), static_cast<size_t>(max_rows)) : rows.size();
     int y = start_y;
-    for (size_t r = 0; r < rows.size(); ++r)
+    for (size_t r = 0; r < row_limit; ++r)
     {
         const Row& row = rows[r];
         int x = std::max(left_x, (total_width - row.total_item_width) / 2);
@@ -207,7 +209,7 @@ LegendLayoutResult ComputeCenteredLegendLayout(
             x += item_width;
         }
         result.last_row_y = y;
-        if (r + 1 < rows.size()) y += font_height + margin;
+        if (r + 1 < row_limit) y += font_height + margin;
     }
     return result;
 }
@@ -229,13 +231,17 @@ QFont PlotGraph::plotFont() const
     return font;
 }
 
-LegendLayoutResult PlotGraph::computeLegendForWidth(int available_width, const QFontMetrics& fm, int plot_left) const
+LegendLayoutResult PlotGraph::computeLegendForWidth(
+    int available_width, const QFontMetrics& fm, int plot_left, int max_rows
+) const
 {
     std::vector<LegendLayoutItem> items;
     items.reserve(curves.size());
     for (size_t i = 0; i < curves.size(); ++i)
         if (!curves[i].disabled) items.push_back({i, QString::fromStdString(curves[i].shortname)});
-    return ComputeCenteredLegendLayout(items, fm, available_width, plot_left, available_width - margin, margin, margin);
+    return ComputeCenteredLegendLayout(
+        items, fm, available_width, plot_left, available_width - margin, margin, margin, max_rows
+    );
 }
 
 void PlotGraph::updateLayoutMetrics()
@@ -244,7 +250,15 @@ void PlotGraph::updateLayoutMetrics()
     left_space = std::max(50, fm.horizontalAdvance("999.9M") + 2 * margin + ticksize);
     bottom_space = std::max(20, fm.height() + 2 * margin);
     const int available_width = width() > 0 ? width() : 640;
-    const LegendLayoutResult legend = computeLegendForWidth(available_width, fm, left_space);
+    int max_legend_rows = 0;
+    if (height() > 0)
+    {
+        const int row_step = std::max(1, fm.height() + margin);
+        const int min_plot_height = std::max(40, 2 * fm.height());
+        const int available_top = height() - bottom_space - min_plot_height;
+        max_legend_rows = std::max(1, available_top / row_step - 1);
+    }
+    const LegendLayoutResult legend = computeLegendForWidth(available_width, fm, left_space, max_legend_rows);
     legend_positions = legend.positions;
     top_space = std::max(35, legend.last_row_y + 2 * fm.height() + margin);
 }
@@ -365,46 +379,48 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
         if (!curve.disabled) ymax = std::max(ymax, curve.ymax);
 
     int start_y = height() - bottom_space;
-    const bool has_plot_area = start_y > top_space;
+    const bool has_plot_area = start_y > top_space && width() > left_space + margin;
     const int plot_height = std::max(1, start_y - top_space);
     double cvty = plot_height * yscale / ymax;
 
     if (has_plot_area)
         for (auto& series : curves)
         {
-        if (!series.lods.size() || series.disabled) continue;
+            if (!series.lods.size() || series.disabled) continue;
 
-        series.UpdateLOD((xmax - xmin) / xscale, width(), lodBias);
-        auto& data = series.get().data;
-        if (data.size() < 2) continue;
+            series.UpdateLOD((xmax - xmin) / xscale, width(), lodBias);
+            auto& data = series.get().data;
+            if (data.size() < 2) continue;
 
-        float min_interval = series.get().min_interval;
+            float min_interval = series.get().min_interval;
 
-        pen.setColor(series.color);
-        painter.setPen(pen);
+            pen.setColor(series.color);
+            painter.setPen(pen);
 
-        QVector<QPoint> points;
+            QVector<QPoint> points;
 
-        size_t i = binarySearch(data, -xoffset);
-        float last_time = data.at(0).time;
+            size_t i = binarySearch(data, -xoffset);
+            float last_time = data.at(0).time;
 
-        while (i < data.size())
-        {
-            auto& point = data.at(i);
-            if (point.time - last_time > 2.01f * min_interval && !points.empty())
-                points.push_back(QPoint(posToPixel(point.time - 0.1f), points.back().y()));
+            while (i < data.size())
+            {
+                auto& point = data.at(i);
+                if (point.time - last_time > 2.01f * min_interval && !points.empty())
+                    points.push_back(QPoint(posToPixel(point.time - 0.1f), points.back().y()));
 
-            last_time = point.time;
-            points.push_back(QPoint(posToPixel(point.time), start_y - (point.value + yoffset) * cvty));
-            i++;
-            if (posToPixel(point.time) > width()) break;
+                last_time = point.time;
+                points.push_back(QPoint(posToPixel(point.time), start_y - (point.value + yoffset) * cvty));
+                i++;
+                if (posToPixel(point.time) > width()) break;
+            }
+
+            if (i == data.size())
+                points.push_back(
+                    QPoint(posToPixel(data.back().time) + 1, start_y - (data.back().value + yoffset) * cvty)
+                );
+
+            painter.drawPolyline(points.data(), points.size());
         }
-
-        if (i == data.size())
-            points.push_back(QPoint(posToPixel(data.back().time) + 1, start_y - (data.back().value + yoffset) * cvty));
-
-        painter.drawPolyline(points.data(), points.size());
-    }
 
     pen.setColor(WindowColors::textColor());
     painter.setPen(pen);

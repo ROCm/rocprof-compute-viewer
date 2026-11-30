@@ -48,5 +48,6 @@ LegendLayoutResult ComputeCenteredLegendLayout(
     int left_x,
     int right_limit,
     int start_y,
-    int margin
+    int margin,
+    int max_rows = 0
 );
