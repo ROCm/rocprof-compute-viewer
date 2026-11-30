@@ -253,6 +253,12 @@ void PlotGraph::updateLayoutMetrics()
     top_space = std::max(35, legend.last_row_y + 2 * fm.height() + margin);
 }
 
+QSize PlotGraph::sizeHint() const
+{
+    const QSize base = BasePlotWidget::sizeHint();
+    return QSize(std::max(base.width(), 300), std::max(base.height(), top_space + bottom_space + 120));
+}
+
 void PlotGraph::resizeEvent(QResizeEvent* event)
 {
     BasePlotWidget::resizeEvent(event);

@@ -55,6 +55,7 @@ public:
     void Add(const TokenMap& tokens);
     void Compile();
     void updateLayoutMetrics();
+    QSize sizeHint() const override;
     void paintEvent(QPaintEvent*) override;
     void resizeEvent(QResizeEvent*) override;
     void changeEvent(QEvent*) override;

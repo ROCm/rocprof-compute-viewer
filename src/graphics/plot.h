@@ -123,6 +123,7 @@ public:
     }
 
     void updateLayoutMetrics();
+    QSize sizeHint() const override;
 
     std::vector<std::pair<std::string, bool>> getDisabled() const
     {
@@ -162,9 +163,7 @@ protected:
 
 private:
     QFont plotFont() const;
-    LegendLayoutResult computeLegendForWidth(
-        int available_width, const QFontMetrics& fm, int plot_left, int max_rows = 0
-    ) const;
+    LegendLayoutResult computeLegendForWidth(int available_width, const QFontMetrics& fm, int plot_left) const;
     std::vector<std::pair<size_t, QPoint>> legend_positions;
     int bottom_space = 20;
     int top_space = 35;

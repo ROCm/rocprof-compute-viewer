@@ -54,6 +54,7 @@ code_begin(_begin), code_end(_end), max_value(_max_value)
 
     setMouseTracking(true);
     setAttribute(Qt::WA_AlwaysShowToolTips, true);
+    updateLayoutMetrics();
 }
 
 void HotspotView::Add(const TokenMap& tokens)
@@ -118,6 +119,12 @@ void HotspotView::updateLayoutMetrics()
     bottom_space = margin * 3 + 2 * label_metrics.height();
     top_space = legend.last_row_y + legend_metrics.height() + label_metrics.height() + margin;
     left_side_x = std::max(40, label_metrics.horizontalAdvance("999.9M") + 2 * margin);
+}
+
+QSize HotspotView::sizeHint() const
+{
+    const QSize base = BaseHistogramWidget::sizeHint();
+    return QSize(std::max(base.width(), 300), std::max(base.height(), top_space + bottom_space + 120));
 }
 
 void HotspotView::resizeEvent(QResizeEvent* event)
@@ -307,6 +314,15 @@ void HotspotView::paintEvent(QPaintEvent* event)
         painter.drawText(
             width() / 2 - fm.horizontalAdvance(linen.data()) / 2, height() - margin - fm.descent(), linen.data()
         );
+    }
+    else
+    {
+        for (auto& bin : bins)
+        {
+            bin.draw_start_x = -1;
+            bin.draw_end_x = -1;
+            bin.draw_y = -1;
+        }
     }
 
     font.setPointSize(top_font_value);
