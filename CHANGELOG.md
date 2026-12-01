@@ -1,4 +1,4 @@
-# ROCprof Compute Viewer Release Notes
+# ROCprof Compute Viewer 0.2.2 Release Notes
 
 ## Highlights
 
