@@ -189,7 +189,7 @@ MainWindow::MainWindow(std::string uidir) : QMainWindow(nullptr), ui(new Ui::Mai
             auto findFixed = [&families](const char* desired) -> QString
             {
                 for (const auto& family : families)
-                    if (family.toStdString().find(desired) != std::string::npos)
+                    if (family.contains(QLatin1String(desired)))
                     {
                         QFont qf(family);
                         if (QFontInfo(qf).fixedPitch()) return family;
@@ -2267,26 +2267,13 @@ void MainWindow::DoSearch(bool forward)
         ui->statusbar->showMessage("No code loaded", 3000);
         return;
     }
-    const std::string to_search = ui->search_edit->displayText().toStdString();
-    if (to_search.empty()) return;
+    const QString to_search = ui->search_edit->displayText();
+    if (to_search.isEmpty()) return;
 
     auto matches_line = [&](const ASMCodeline& line)
     {
         const auto& e = line.elements.at(ASMCodeline::Element::EASM);
-        if (!e) return false;
-        const std::string& text = e->getStdText();
-        auto it = std::search(
-            text.begin(),
-            text.end(),
-            to_search.begin(),
-            to_search.end(),
-            [](char a, char b)
-            {
-                return std::toupper(static_cast<unsigned char>(a)) ==
-                       std::toupper(static_cast<unsigned char>(b));
-            }
-        );
-        return it != text.end();
+        return e && e->getText().contains(to_search, Qt::CaseInsensitive);
     };
 
     auto find_in = [&](auto first, auto last) -> std::optional<int>
@@ -2320,7 +2307,7 @@ void MainWindow::DoSearch(bool forward)
     }
     else
     {
-        ui->statusbar->showMessage("No matches for: " + QString::fromStdString(to_search), 3000);
+        ui->statusbar->showMessage("No matches for: " + to_search, 3000);
     }
 }
 

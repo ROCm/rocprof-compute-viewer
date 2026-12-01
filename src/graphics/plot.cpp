@@ -185,7 +185,7 @@ QFont PlotGraph::plotFont() const
 
 void PlotGraph::updateFontMetrics(const QFontMetrics& fm)
 {
-    left_space = std::max(50, fm.horizontalAdvance("999M") + margin + ticksize + 4);
+    left_space = std::max(50, fm.horizontalAdvance("99.9M") + margin + ticksize + 4);
     bottom_space = std::max(20, fm.height() + margin);
 }
 
@@ -273,21 +273,6 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
 
     painter.fillRect(rect(), bkgcolor);
 
-    if (!range_aligned && supportsTraceAlignment())
-    {
-        if (const auto reference = MainWindow::getCUPlotAlignmentReference())
-        {
-            Color viewcolor = bkgcolor;
-            viewcolor += Color(14, 18, 24);
-
-            int pos_start = posToPixel(reference->clock_at_left);
-            int pos_end = posToPixel(reference->clock_at_left + reference->pixel_width * reference->clocks_per_pixel);
-
-            if (pos_start < width() && pos_end > 0)
-                painter.fillRect(QRect(pos_start, 0, pos_end - pos_start, height()), viewcolor);
-        }
-    }
-
     QPen pen = painter.pen();
     pen.setWidth(penwidth);
 
@@ -311,6 +296,21 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     const bool has_plot_area = start_y > top_space && width() > left_space + margin;
     const int plot_height = std::max(1, start_y - top_space);
     double cvty = plot_height * yscale / ymax;
+
+    if (has_plot_area && !range_aligned && supportsTraceAlignment())
+    {
+        if (const auto reference = MainWindow::getCUPlotAlignmentReference())
+        {
+            Color viewcolor = bkgcolor;
+            viewcolor += Color(14, 18, 24);
+
+            int pos_start = posToPixel(reference->clock_at_left);
+            int pos_end = posToPixel(reference->clock_at_left + reference->pixel_width * reference->clocks_per_pixel);
+
+            if (pos_start < width() && pos_end > 0)
+                painter.fillRect(QRect(pos_start, 0, pos_end - pos_start, height()), viewcolor);
+        }
+    }
 
     if (has_plot_area)
         for (auto& series : curves)

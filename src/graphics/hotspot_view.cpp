@@ -149,14 +149,18 @@ void HotspotView::paintEvent(QPaintEvent* event)
     font.setPointSize(bottom_font_value);
     const QFontMetrics labelMetrics(font);
 
-    const int left_side_x = std::max(40, labelMetrics.horizontalAdvance("99.9M") + margin + 4);
+    const int left_side_x = std::max(40, labelMetrics.horizontalAdvance("100.0M") + margin + 4);
     const int bottom_space = margin * 3 / 2 + 2 * labelMetrics.height();
     std::vector<LegendLayoutItem> legend_items;
     for (size_t i = 0; i < Config::TokenColors().size(); i++)
     {
         bool enabled = false;
         for (const auto& bin : bins)
-            if (i < bin.cycles.size() && bin.cycles.at(i) > 0) enabled = true;
+            if (i < bin.cycles.size() && bin.cycles.at(i) > 0)
+            {
+                enabled = true;
+                break;
+            }
         if (enabled) legend_items.push_back({i, QString::fromStdString(Config::TokenColors().at(i).name)});
     }
     const int min_plot_height = std::max(80, height() / 2);
@@ -230,7 +234,7 @@ void HotspotView::paintEvent(QPaintEvent* event)
     {
         QFontMetrics fm(font);
 
-        double scaling = std::max(0, start_y - top_space) / double(max_value);
+        double scaling = plot_height / double(max_value);
         double xpos = left_side_x;
         int label_end = left_side_x - margin;
 
