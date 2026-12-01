@@ -189,7 +189,7 @@ void PlotGraph::updateFontMetrics(const QFontMetrics& fm)
     bottom_space = std::max(20, fm.height() + margin);
 }
 
-void PlotGraph::updateFontMetrics() { updateFontMetrics(QFontMetrics(plotFont())); }
+void PlotGraph::updateFontMetrics() { updateFontMetrics(QFontMetrics(plotFont(), this)); }
 
 void PlotGraph::wheelEvent(QWheelEvent* ev)
 {
@@ -267,7 +267,7 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
 
     const QFont font = plotFont();
     painter.setFont(font);
-    const QFontMetrics fm(font);
+    const QFontMetrics fm(font, this);
     updateFontMetrics(fm);
     const bool range_aligned = applyAlignedRange();
 

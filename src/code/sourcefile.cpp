@@ -80,7 +80,7 @@ parent(_parent), filename(_filename)
 
 void SourceFile::refreshLayout()
 {
-    sizex = 0;
+    text_width_dpi = -1;
     for (auto& line : lines) line->InvalidateCache();
     update();
 }
@@ -94,7 +94,7 @@ void SourceFile::paintEvent(class QPaintEvent* event)
     const QFont font = QCodelist::singleton ? QCodelist::singleton->context().codeFont(painter.font()) : painter.font();
     painter.setFont(font);
 
-    QFontMetrics fm(font);
+    const QFontMetrics fm(font, this);
     const int overline = fm.height() - fm.overlinePos();
     stepy = fm.height();
 
@@ -115,18 +115,18 @@ void SourceFile::paintEvent(class QPaintEvent* event)
         posy += stepy;
     }
 
-    if (sizey != posy)
+    if (text_width_dpi != logicalDpiY())
     {
-        sizey = posy;
-        updateGeometry();
-        update();
+        text_width_dpi = logicalDpiY();
+        text_width = 0;
+        for (const auto& line : lines) text_width = std::max(text_width, fm.horizontalAdvance(line->getText()));
     }
 
-    if (sizex == 0)
+    const int content_width = HISTOGRAM_WIDTH + num_lines_width + text_width + 2 * overline;
+    if (sizex != content_width || sizey != posy)
     {
-        for (auto& line : lines)
-            sizex = std::max(sizex, HISTOGRAM_WIDTH + fm.horizontalAdvance(line->getText()) + 2 * overline);
-
+        sizex = content_width;
+        sizey = posy;
         updateGeometry();
         update();
     }

@@ -203,6 +203,7 @@ MainWindow::MainWindow(std::string uidir) : QMainWindow(nullptr), ui(new Ui::Mai
             if (fi.fixedPitch() && !fi.family().isEmpty()) return fi.family();
             for (const char* desired : {"Courier New", "Courier"})
                 if (QString match = findFixed(desired); !match.isEmpty()) return match;
+            qInfo() << "Using the display font for code because Qt found no preferred fixed-pitch font.";
             return default_font;
         }();
     }
