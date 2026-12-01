@@ -511,8 +511,11 @@ bool PlotGraph::applyAlignedRange()
     const auto reference = MainWindow::getPlotAlignmentReference();
     if (!reference || reference->clocks_per_pixel <= 0 || xmax <= 0) return false;
 
+    const int plot_width = width() - left_space - margin;
+    if (plot_width <= 0) return false;
+
     const int plot_global_left = mapToGlobal(QPoint(left_space, 0)).x();
-    const auto range = alignedPlotRange(*reference, plot_global_left, smallwidth());
+    const auto range = alignedPlotRange(*reference, plot_global_left, plot_width);
     if (range.end <= range.start) return false;
 
     xoffset = xmin - range.start;

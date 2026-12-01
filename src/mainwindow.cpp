@@ -27,6 +27,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QFontInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
@@ -2254,6 +2255,7 @@ void MainWindow::selectInstruction(const ASMLine& instruction)
 
 void MainWindow::FocusSearch()
 {
+    if (ui->tabWidget_3 && ui->verticalLayoutWidget) ui->tabWidget_3->setCurrentWidget(ui->verticalLayoutWidget);
     ui->search_edit->setFocus();
     ui->search_edit->selectAll();
 }
