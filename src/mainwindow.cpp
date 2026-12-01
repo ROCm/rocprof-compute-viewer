@@ -203,13 +203,8 @@ MainWindow::MainWindow(std::string uidir) : QMainWindow(nullptr), ui(new Ui::Mai
             if (fi.fixedPitch() && !fi.family().isEmpty()) return fi.family();
             for (const char* desired : {"Courier New", "Courier"})
                 if (QString match = findFixed(desired); !match.isEmpty()) return match;
-            for (const auto& family : families)
-                if (QFontInfo(QFont(family)).fixedPitch()) return family;
-            QFont monospace(QStringLiteral("monospace"));
-            monospace.setStyleHint(QFont::Monospace);
-            const QFontInfo resolved(monospace);
-            if (!resolved.fixedPitch()) qWarning() << "Qt could not resolve a fixed-pitch font for the code views.";
-            return resolved.family();
+            qInfo() << "Using the display font for code because Qt found no preferred fixed-pitch font.";
+            return default_font;
         }();
     }
 

@@ -13,5 +13,5 @@
 - Corrected `SCLOCK` in derived SPM counters. It now measures the length of each sample window, so expressions such as `SQ_INSTS_VALU / SCLOCK` give a per-cycle rate when aligned to the shader clock.
 - Fixed loading and display of traces that contain decoder events or dispatches but no waves.
 - ISA search now ignores case, wraps in both directions, and reveals matches inside folded sections. The standard Find, Find Next, and Find Previous shortcuts are available.
-- The ISA and source views look for an installed fixed-pitch font when the preferred fonts are unavailable. Long source lines now scroll fully into view with line numbers enabled.
+- The ISA and source views use the display font when Qt cannot confirm a preferred fixed-pitch font. Long source lines now scroll fully into view with line numbers enabled.
 - Plot and Hotspot margins follow the display's logical DPI. Legends wrap to fit the available width and indicate how many entries are hidden. Summary chart labels stay within the chart.
