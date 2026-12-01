@@ -144,10 +144,10 @@ void HotspotView::paintEvent(QPaintEvent* event)
     font.setPointSize(top_font_value);
     painter.setFont(font);
 
-    const QFontMetrics legendMetrics(font);
+    const QFontMetrics legendMetrics(font, this);
     const int font_height = legendMetrics.height();
     font.setPointSize(bottom_font_value);
-    const QFontMetrics labelMetrics(font);
+    const QFontMetrics labelMetrics(font, this);
 
     const int left_side_x = std::max(40, labelMetrics.horizontalAdvance("100.0M") + margin + 4);
     const int bottom_space = margin * 3 / 2 + 2 * labelMetrics.height();
@@ -232,8 +232,6 @@ void HotspotView::paintEvent(QPaintEvent* event)
 
     if (has_plot_area)
     {
-        QFontMetrics fm(font);
-
         double scaling = plot_height / double(max_value);
         double xpos = left_side_x;
         int label_end = left_side_x - margin;
@@ -266,12 +264,12 @@ void HotspotView::paintEvent(QPaintEvent* event)
             }
             // Draw codeline number
             auto line = std::to_string(bin.center_line);
-            int font_wid = fm.horizontalAdvance(line.c_str());
+            int font_wid = labelMetrics.horizontalAdvance(line.c_str());
 
             int label_x = xpos + bar_width / 2 - font_wid / 2;
             if (label_x >= label_end + margin && label_x + font_wid <= width() - margin)
             {
-                painter.drawText(label_x, start_y + margin / 2 + fm.ascent(), line.c_str());
+                painter.drawText(label_x, start_y + margin / 2 + labelMetrics.ascent(), line.c_str());
                 label_end = label_x + font_wid;
             }
             xpos += bar_width;
@@ -280,7 +278,9 @@ void HotspotView::paintEvent(QPaintEvent* event)
         // Draw code_line mid label
         std::string_view linen = "Code line number";
         painter.drawText(
-            width() / 2 - fm.horizontalAdvance(linen.data()) / 2, height() - margin / 2 - fm.descent(), linen.data()
+            width() / 2 - labelMetrics.horizontalAdvance(linen.data()) / 2,
+            height() - margin / 2 - labelMetrics.descent(),
+            linen.data()
         );
     }
     else

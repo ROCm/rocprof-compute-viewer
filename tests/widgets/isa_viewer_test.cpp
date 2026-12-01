@@ -8,8 +8,10 @@
 #include <QHeaderView>
 #include <QImage>
 #include <QPainter>
+#include <QScopedValueRollback>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QTemporaryFile>
 #include <QTest>
 #include <QToolButton>
 #include <cmath>
@@ -303,6 +305,33 @@ TEST_F(IsaViewerTest, SourceSelectionUsesStableIndexNotSparseDecoderLineNumber)
     EXPECT_GE(view->rowMapping().rowOf(2), 0);
 }
 
+TEST_F(IsaViewerTest, SourceScrollbarIncludesLineNumbersWhenEnabled)
+{
+    QTemporaryFile snapshot;
+    ASSERT_TRUE(snapshot.open());
+    const QByteArray long_line(160, 'M');
+    ASSERT_EQ(snapshot.write(long_line), long_line.size());
+    snapshot.close();
+
+    QScopedValueRollback<bool> restore_line_numbers(SourceLine::bDisplayLineNumber, false);
+    SourceFileTab sources;
+    sources.resize(400, 200);
+    sources.addFile("kernel.cpp", snapshot.fileName().toStdString());
+    sources.show();
+    const auto [scroll, file] = sources.files.at("kernel.cpp");
+    auto* bar = scroll->horizontalScrollBar();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return bar->maximum() > 0; }));
+    const int without_numbers = bar->maximum();
+
+    SourceLine::bDisplayLineNumber = true;
+    file->repaint();
+    EXPECT_TRUE(QTest::qWaitFor([&] { return bar->maximum() > without_numbers; }));
+
+    SourceLine::bDisplayLineNumber = false;
+    file->repaint();
+    EXPECT_TRUE(QTest::qWaitFor([&] { return bar->maximum() == without_numbers; }));
+}
+
 TEST_F(IsaViewerTest, SourceReferencesSkipMissingSnapshotsAndPreserveCallstackOrder)
 {
     SourceFile file("kernel.cpp", "", nullptr);
@@ -373,8 +402,10 @@ TEST_F(IsaViewerTest, AnnotationBarsFollowVisibleRowsAfterFolding)
         // Label a is row 0, label b row 1, endpgm row 2; hidden add's red bar is
         // absent. Display scaling must not move bars away from their text rows.
         const int row_height = QCodelist::lineheight();
-        EXPECT_EQ(image.pixelColor(10, 2 * row_height + row_height / 2), QColor(Qt::blue));
-        for (int y = 0; y < image.height(); ++y) EXPECT_NE(image.pixelColor(10, y), QColor(Qt::red));
+        const int x = qRound(10 * image.devicePixelRatio());
+        const int bar_y = qRound((2 * row_height + row_height / 2) * image.devicePixelRatio());
+        EXPECT_EQ(image.pixelColor(x, bar_y), QColor(Qt::blue));
+        for (int y = 0; y < image.height(); ++y) EXPECT_NE(image.pixelColor(x, y), QColor(Qt::red));
     }
 }
 

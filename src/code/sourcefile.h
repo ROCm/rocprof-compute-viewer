@@ -99,6 +99,8 @@ public:
     void refreshLayout();
 
 private:
+    int text_width = 0;
+    int text_width_dpi = -1;
     int sizex = 0;
     int sizey = 0;
     int stepy = 0;

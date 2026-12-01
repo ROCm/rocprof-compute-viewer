@@ -1,31 +1,17 @@
 # ROCprof Compute Viewer Release Notes
 
-ROCprof Compute Viewer (RCV) is a tool for visualizing and analyzing GPU thread trace data collected with rocprofv3.
+## Highlights
 
-## Release 0.2.1
+- **SPM support for Navi4 (gfx12).** Open Streaming Performance Monitor (SPM) counter captures on their own or align them with a matching SQTT trace using SPM sample events. Derived counters can select individual shader arrays with `axis=SA`.
+- **SQTT Markers (available in ROCm 10.2).** Use the Global View to see instrumented regions on the wave timeline and the marker flamegraph to compare time spent in each region. The viewer now uses code object IDs to resolve markers in JSON traces, and flamegraph tooltips show the marker name and source location when available.
+- **Global View event track.** Inspect decoder events and kernel dispatches above the waves, grouped by shader engine. Overlapping events appear in separate lanes, and dispatches with a matching end event show their full duration. You can filter event types and collapse individual shader engines.
+- **Instructions view.** ISA listings now color instruction mnemonics by type, fold sections by label, and offer optional line numbers. Resizable columns remember their widths across sessions.
 
-### Added
+## Fixes and improvements
 
-* SPM JSON counter visualization, including realtime clock alignment and support for derived counters over SPM data.
-* The Wave States plot for eligible single-SE JSON inputs, with per-trace-family defaults under Options → Graph Options.
-* Plot alignment options for keeping timeline plots locked to either the Compute Unit/Utilization detail range or the Global View range.
-
-### Changed
-
-* Replaced the plot LOD enable/disable setting with a signed LOD bias for finer resolution control.
-* The Options tab now scrolls vertically when the window is too short to show every section.
-* Optimized SQTT marker rendering and updated marker colors.
-* Corrected the notation used for other-SIMD utilization rows.
-* Reorganized and expanded the installation, troubleshooting, hidden-latency and view documentation.
-* Removed the standalone `scripts/generate_snapshot.py` workflow. Raw SDK captures without metadata remain viewable but do not provide ISA/source correlation.
-
-### Fixed
-
-* Graph Options no longer compresses vertically when the window is resized.
-* Plot alignment accounts for the label columns in plots, Compute Unit/Utilization and Global View at every zoom level.
-* Qt 5 builds with the flamegraph view enabled.
-* Trace-decoder record emission and ATT loader coverage.
-
-### Build and CI
-
-* Added trace-decoder builds and ATT loader tests to CI.
+- Fixed SPM loading for Navi4 captures with multiple dispatches and corrected sample alignment near capture boundaries when SPM and SQTT clocks differ.
+- Corrected `SCLOCK` in derived SPM counters. It now measures the length of each sample window, so expressions such as `SQ_INSTS_VALU / SCLOCK` give a per-cycle rate when aligned to the shader clock.
+- Fixed loading and display of traces that contain decoder events or dispatches but no waves.
+- ISA search now ignores case, wraps in both directions, and reveals matches inside folded sections. The standard Find, Find Next, and Find Previous shortcuts are available.
+- The ISA and source views look for an installed fixed-pitch font when the preferred fonts are unavailable. Long source lines now scroll fully into view with line numbers enabled.
+- Plot and Hotspot margins follow the display's logical DPI. Legends wrap to fit the available width and indicate how many entries are hidden. Summary chart labels stay within the chart.
