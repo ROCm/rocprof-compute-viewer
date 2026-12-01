@@ -26,6 +26,7 @@
 #include <cmath>
 #include <iostream>
 #include "config/config.hpp"
+#include "graphics/legend_layout.h"
 #include "mainwindow.h"
 #include "util/custom_layouts.h"
 #include "wave/scroll.h"
@@ -172,7 +173,23 @@ PlotGraph::PlotGraph(int _penwidth, QWidget* parent) : BasePlotWidget(parent), p
     QPalette pal = QPalette();
     pal.setColor(QPalette::Window, WindowColors::GraphBkg());
     setPalette(pal);
+    updateFontMetrics();
 }
+
+QFont PlotGraph::plotFont() const
+{
+    QFont font = MainWindow::default_font.isEmpty() ? this->font() : QFont(MainWindow::default_font);
+    font.setPointSize(std::max(1, MainWindow::font() - 1));
+    return font;
+}
+
+void PlotGraph::updateFontMetrics(const QFontMetrics& fm)
+{
+    left_space = std::max(50, fm.horizontalAdvance("99.9M") + margin + ticksize + 4);
+    bottom_space = std::max(20, fm.height() + margin);
+}
+
+void PlotGraph::updateFontMetrics() { updateFontMetrics(QFontMetrics(plotFont())); }
 
 void PlotGraph::wheelEvent(QWheelEvent* ev)
 {
@@ -240,7 +257,6 @@ void PlotGraph::mouseReleaseEvent(QMouseEvent* ev)
 void PlotGraph::paintEvent(QPaintEvent* ev)
 {
     QWidget::paintEvent(ev);
-    const bool range_aligned = applyAlignedRange();
     const QColor bkgcolor = WindowColors::GraphBkg();
 
     QPainter painter(this);
@@ -249,9 +265,39 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     painter.setRenderHint(QPainter::Antialiasing);
 #endif
 
-    painter.fillRect(QRect(left_space, 0, width() - left_space, height()), bkgcolor);
+    const QFont font = plotFont();
+    painter.setFont(font);
+    const QFontMetrics fm(font);
+    updateFontMetrics(fm);
+    const bool range_aligned = applyAlignedRange();
 
-    if (!range_aligned && supportsTraceAlignment())
+    painter.fillRect(rect(), bkgcolor);
+
+    QPen pen = painter.pen();
+    pen.setWidth(penwidth);
+
+    double ymax = 1E-3;
+    for (auto& curve : curves)
+        if (!curve.disabled) ymax = std::max(ymax, curve.ymax);
+
+    std::vector<LegendLayoutItem> legend_items;
+    legend_items.reserve(curves.size());
+    for (size_t i = 0; i < curves.size(); ++i)
+        if (!curves[i].disabled) legend_items.push_back({i, QString::fromStdString(curves[i].shortname)});
+    const int min_plot_height = std::max(80, height() / 2);
+    const int max_last_row_y = height() - bottom_space - min_plot_height - fm.height() - margin;
+    const int row_step = std::max(1, fm.height() + margin);
+    const int max_legend_rows = max_last_row_y >= margin ? 1 + (max_last_row_y - margin) / row_step : 1;
+    const LegendLayoutResult legend =
+        ComputeCenteredLegendLayout(legend_items, fm, left_space, width() - margin, margin, margin, max_legend_rows);
+    const int top_space = std::max(35, legend.last_row_y + fm.height() + margin);
+
+    int start_y = height() - bottom_space;
+    const bool has_plot_area = start_y > top_space && width() > left_space + margin;
+    const int plot_height = std::max(1, start_y - top_space);
+    double cvty = plot_height * yscale / ymax;
+
+    if (has_plot_area && !range_aligned && supportsTraceAlignment())
     {
         if (const auto reference = MainWindow::getCUPlotAlignmentReference())
         {
@@ -266,55 +312,44 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
         }
     }
 
-    QFont font = MainWindow::default_font.isEmpty() ? painter.font() : QFont(MainWindow::default_font);
-    font.setPointSize(MainWindow::font() - 1);
-    painter.setFont(font);
-
-    QPen pen = painter.pen();
-    pen.setWidth(penwidth);
-
-    double ymax = 1E-3;
-    for (auto& curve : curves)
-        if (!curve.disabled) ymax = std::max(ymax, curve.ymax);
-
-    int start_y = height() - bottom_space;
-    double cvty = (start_y - top_space) * yscale / ymax;
-
-    for (auto& series : curves)
-    {
-        if (!series.lods.size() || series.disabled) continue;
-
-        series.UpdateLOD(xrange() / xscale, width(), lodBias);
-        auto& data = series.get().data;
-        if (data.size() < 2) continue;
-
-        float min_interval = series.get().min_interval;
-
-        pen.setColor(series.color);
-        painter.setPen(pen);
-
-        QVector<QPoint> points;
-
-        size_t i = binarySearch(data, xmin - xoffset);
-        float last_time = data.at(0).time;
-
-        while (i < data.size())
+    if (has_plot_area)
+        for (auto& series : curves)
         {
-            auto& point = data.at(i);
-            if (point.time - last_time > 2.01f * min_interval && !points.empty())
-                points.push_back(QPoint(posToPixel(point.time - 0.1f), points.back().y()));
+            if (!series.lods.size() || series.disabled) continue;
 
-            last_time = point.time;
-            points.push_back(QPoint(posToPixel(point.time), start_y - (point.value + yoffset) * cvty));
-            i++;
-            if (posToPixel(point.time) > width()) break;
+            series.UpdateLOD(xrange() / xscale, width(), lodBias);
+            auto& data = series.get().data;
+            if (data.size() < 2) continue;
+
+            float min_interval = series.get().min_interval;
+
+            pen.setColor(series.color);
+            painter.setPen(pen);
+
+            QVector<QPoint> points;
+
+            size_t i = binarySearch(data, xmin - xoffset);
+            float last_time = data.at(0).time;
+
+            while (i < data.size())
+            {
+                auto& point = data.at(i);
+                if (point.time - last_time > 2.01f * min_interval && !points.empty())
+                    points.push_back(QPoint(posToPixel(point.time - 0.1f), points.back().y()));
+
+                last_time = point.time;
+                points.push_back(QPoint(posToPixel(point.time), start_y - (point.value + yoffset) * cvty));
+                i++;
+                if (posToPixel(point.time) > width()) break;
+            }
+
+            if (i == data.size())
+                points.push_back(
+                    QPoint(posToPixel(data.back().time) + 1, start_y - (data.back().value + yoffset) * cvty)
+                );
+
+            painter.drawPolyline(points.data(), points.size());
         }
-
-        if (i == data.size())
-            points.push_back(QPoint(posToPixel(data.back().time) + 1, start_y - (data.back().value + yoffset) * cvty));
-
-        painter.drawPolyline(points.data(), points.size());
-    }
 
     pen.setColor(WindowColors::textColor());
     painter.setPen(pen);
@@ -326,104 +361,110 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
         painter.fillRect(QRect(left_space, height() - bottom_space, width() - left_space, bottom_space), bkgcolor)
     );
 
-    QPen whitepen = painter.pen();
-    whitepen.setColor(WindowColors::reverseTextColor());
-    whitepen.setWidth(0);
-    painter.setPen(whitepen);
-
-    painter.drawLine(left_space, top_space, left_space, height() - bottom_space);
-    painter.drawLine(left_space, height() - bottom_space, width() - margin, height() - bottom_space);
-    painter.drawLine(width() - margin, top_space, width() - margin, height() - bottom_space);
-    painter.drawLine(left_space, top_space, width() - margin, top_space);
-
-    double xview = smallwidth() / double(xticks + 1);
-
-    QFontMetrics fm(font);
-
-    for (int i = 0; i <= xticks; i++)
+    if (has_plot_area)
     {
-        double xpos = left_space + i * xview;
-
-        std::string line = std::to_string(int64_t(pixelToPos(xpos)));
-
-        painter.setPen(pen);
-        painter.drawText(xpos + ticksize, start_y + bottom_space - 5, line.c_str());
-
+        QPen whitepen = painter.pen();
+        whitepen.setColor(WindowColors::reverseTextColor());
+        whitepen.setWidth(0);
         painter.setPen(whitepen);
-        painter.drawLine(xpos, start_y - ticksize, xpos, start_y + ticksize);
-    }
 
-    double yview = double(height() - bottom_space - top_space) / yticks;
-    int yalign = fm.horizontalAdvance("AAAAA");
+        painter.drawLine(left_space, top_space, left_space, height() - bottom_space);
+        painter.drawLine(left_space, height() - bottom_space, width() - margin, height() - bottom_space);
+        painter.drawLine(width() - margin, top_space, width() - margin, height() - bottom_space);
+        painter.drawLine(left_space, top_space, width() - margin, top_space);
 
-    std::array<char, 5> exp_char = {' ', 'K', 'M', 'G', 'T'};
-    std::array<double, 5> exp_value = {1.0, 1E3, 1E6, 1E9, 1E12};
+        double xview = smallwidth() / double(xticks + 1);
 
-    for (int i = 0; i <= yticks; i++)
-    {
-        double d_value = i * ymax / yscale / yticks;
+        int label_end = left_space - margin;
+        for (int i = 0; i <= xticks; i++)
+        {
+            double xpos = left_space + i * xview;
 
-        int exp_idx = 0;
-        for (int i = 1; i < exp_value.size(); i++) exp_idx += d_value >= exp_value.at(i);
+            std::string line = std::to_string(int64_t(pixelToPos(xpos)));
 
-        int precision = (d_value / exp_value.at(exp_idx) < 10.0) ? 1 : 0;
-        auto value = QString("%1").arg(d_value / exp_value.at(exp_idx), 0, 'f', precision) + exp_char.at(exp_idx);
+            painter.setPen(pen);
+            int label_x = xpos + ticksize;
+            int label_width = fm.horizontalAdvance(line.c_str());
+            if (label_x >= label_end + margin && label_x + label_width <= width() - margin)
+            {
+                painter.drawText(label_x, height() - margin / 2 - fm.descent(), line.c_str());
+                label_end = label_x + label_width;
+            }
 
-        double ypos = height() - bottom_space - i * yview;
+            painter.setPen(whitepen);
+            painter.drawLine(xpos, start_y - ticksize, xpos, start_y + ticksize);
+        }
 
-        painter.setPen(pen);
-        painter.drawText(2 + yalign - fm.horizontalAdvance(value), ypos - 3, value);
+        int divisions = std::max(1, std::min(yticks, plot_height / std::max(1, 2 * fm.height())));
+        double yview = double(plot_height) / divisions;
 
-        painter.setPen(whitepen);
-        painter.drawLine(left_space - ticksize, ypos, left_space + ticksize, ypos);
+        std::array<char, 5> exp_char = {' ', 'K', 'M', 'G', 'T'};
+        std::array<double, 5> exp_value = {1.0, 1E3, 1E6, 1E9, 1E12};
+
+        for (int i = 0; i <= divisions; i++)
+        {
+            double d_value = i * ymax / yscale / divisions;
+
+            int exp_idx = 0;
+            for (int j = 1; j < exp_value.size(); j++) exp_idx += d_value >= exp_value.at(j);
+
+            int precision = (d_value / exp_value.at(exp_idx) < 10.0) ? 1 : 0;
+            auto value = QString("%1").arg(d_value / exp_value.at(exp_idx), 0, 'f', precision) + exp_char.at(exp_idx);
+
+            double ypos = height() - bottom_space - i * yview;
+
+            painter.setPen(pen);
+            painter.drawText(left_space - margin - ticksize - fm.horizontalAdvance(value), ypos - 3, value);
+
+            painter.setPen(whitepen);
+            painter.drawLine(left_space - ticksize, ypos, left_space + ticksize, ypos);
+        }
     }
 
     painter.setPen(pen);
     int font_height = fm.height();
 
-    // Draw token colors
-    int total_text_width = curves.size() * font_height * 3 / 2;
-    for (auto& data : curves)
-        if (!data.disabled) total_text_width += fm.horizontalAdvance(data.shortname.c_str());
+    for (const auto& [idx, pos] : legend.positions)
+    {
+        if (idx >= curves.size()) continue;
+        const auto& data = curves[idx];
+        painter.fillRect(
+            QRectF(pos.x() + font_height / 4, pos.y() + font_height / 4, font_height / 2, font_height / 2), data.color
+        );
+        painter.drawText(pos.x() + font_height, pos.y() + fm.ascent(), data.shortname.c_str());
+    }
+    if (!legend.overflow_label.isEmpty())
+        painter.drawText(legend.overflow_pos.x(), legend.overflow_pos.y() + fm.ascent(), legend.overflow_label);
 
-    int left_padding = std::max((width() - total_text_width) / 2 + font_height, 0);
+    if (has_plot_area)
+    {
+        pen.setStyle(Qt::DotLine);
 
-    for (auto& data : curves)
-        if (!data.disabled)
+        if (mousepos.x() >= left_space && mousepos.x() < width() - margin)
         {
-            painter.fillRect(
-                QRectF(left_padding + font_height / 4, font_height / 2, font_height / 2, font_height / 2), data.color
-            );
-            painter.drawText(left_padding + font_height, font_height, data.shortname.c_str());
-            left_padding += font_height * 3 / 2 + fm.horizontalAdvance(data.shortname.c_str());
+            pen.setColor(Qt::lightGray);
+            painter.setPen(pen);
+            painter.drawLine(mousepos.x(), top_space - margin, mousepos.x(), height() - bottom_space / 2);
         }
 
-    pen.setStyle(Qt::DotLine);
+        int barpixelpos = posToPixel(barpos);
 
-    if (mousepos.x() >= left_space && mousepos.x() < width() - margin)
-    {
-        pen.setColor(Qt::lightGray);
-        painter.setPen(pen);
-        painter.drawLine(mousepos.x(), top_space - margin, mousepos.x(), height() - bottom_space / 2);
-    }
+        if (barpos >= 0 && barpixelpos >= left_space && barpixelpos < width() - margin)
+        {
+            pen.setColor(Qt::cyan);
+            painter.setPen(pen);
+            painter.drawLine(barpixelpos, top_space - margin, barpixelpos, height() - bottom_space / 2);
+        }
 
-    int barpixelpos = posToPixel(barpos);
+        if (bLClick)
+        {
+            pen.setColor(Qt::cyan);
+            painter.setPen(pen);
+            int minpos = std::max<int>(std::min<int>(lclickpos.x(), mousepos.x()), left_space);
+            int maxpos = std::min<int>(std::max<int>(lclickpos.x(), mousepos.x()), width() - margin);
 
-    if (barpos >= 0 && barpixelpos >= left_space && barpixelpos < width() - margin)
-    {
-        pen.setColor(Qt::cyan);
-        painter.setPen(pen);
-        painter.drawLine(barpixelpos, top_space - margin, barpixelpos, height() - bottom_space / 2);
-    }
-
-    if (bLClick)
-    {
-        pen.setColor(Qt::cyan);
-        painter.setPen(pen);
-        int minpos = std::max<int>(std::min<int>(lclickpos.x(), mousepos.x()), left_space);
-        int maxpos = std::min<int>(std::max<int>(lclickpos.x(), mousepos.x()), width() - margin);
-
-        if (minpos < maxpos) painter.drawRect(QRect(minpos, top_space, maxpos - minpos, start_y - top_space));
+            if (minpos < maxpos) painter.drawRect(QRect(minpos, top_space, maxpos - minpos, start_y - top_space));
+        }
     }
 }
 
@@ -470,8 +511,11 @@ bool PlotGraph::applyAlignedRange()
     const auto reference = MainWindow::getPlotAlignmentReference();
     if (!reference || reference->clocks_per_pixel <= 0 || xmax <= 0) return false;
 
+    const int plot_width = width() - left_space - margin;
+    if (plot_width <= 0) return false;
+
     const int plot_global_left = mapToGlobal(QPoint(left_space, 0)).x();
-    const auto range = alignedPlotRange(*reference, plot_global_left, smallwidth());
+    const auto range = alignedPlotRange(*reference, plot_global_left, plot_width);
     if (range.end <= range.start) return false;
 
     xoffset = xmin - range.start;

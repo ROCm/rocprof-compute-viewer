@@ -6,6 +6,7 @@
 #include <QRectF>
 #include <QVBoxLayout>
 #include <QtMath> // For qDegreesToRadians, qCos, qSin, qAtan2, M_PI
+#include <algorithm>
 #include "config/config.hpp"
 #include "util/custom_layouts.h"
 #include "util/memtracker.h"
@@ -100,16 +101,22 @@ void PieChartWidget::paintEvent(QPaintEvent* event)
             itemLabel += " (" + numericValueStr + ")"; // Combine text and numeric value for display
         }
         QRect textRect = fm.boundingRect(itemLabel);
+        const int textWidth = std::max(textRect.width(), fm.horizontalAdvance(itemLabel));
         // Center text
-        QPointF textDrawPos = labelPos - QPointF(textRect.width() / 2.0, -textRect.height() / 2.0);
+        QPointF textDrawPos = labelPos - QPointF(textWidth / 2.0, -textRect.height() / 2.0);
+        textDrawPos.setX(std::clamp(textDrawPos.x(), qreal(0), qreal(std::max(0, width() - textWidth))));
         painter.drawText(textDrawPos, itemLabel);
 
         if (draw_value_on_newline)
         {
             QRect numericValueRect = fm.boundingRect(numericValueStr);
+            const int numericValueWidth = std::max(numericValueRect.width(), fm.horizontalAdvance(numericValueStr));
             qreal spacing = fm.lineSpacing() * 0.5;
-            QPointF numericValueDrawPos =
-                QPointF(labelPos.x() - numericValueRect.width() / 2.0, labelPos.y() + textRect.height() + spacing);
+            const qreal centerX = textDrawPos.x() + textWidth / 2.0;
+            const qreal valueX = std::clamp(
+                centerX - numericValueWidth / 2.0, qreal(0), qreal(std::max(0, width() - numericValueWidth))
+            );
+            QPointF numericValueDrawPos = QPointF(valueX, labelPos.y() + textRect.height() + spacing);
             painter.drawText(numericValueDrawPos, numericValueStr);
         }
     }

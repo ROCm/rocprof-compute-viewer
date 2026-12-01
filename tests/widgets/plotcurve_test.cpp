@@ -24,10 +24,13 @@
 #include <QApplication>
 
 #include <QColor>
+#include <QFont>
+#include <QFontMetrics>
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
+#include "graphics/legend_layout.h"
 #include "graphics/plot_alignment.h"
 
 struct PlotPoint
@@ -334,6 +337,37 @@ TEST(PlotAlignmentTest, AccountsForDifferentLabelColumnWidths)
 
         EXPECT_DOUBLE_EQ(plot_pixel, reference_pixel);
     }
+}
+
+TEST(LegendLayoutTest, CentersInPlotAreaAndCapsOverflowWithMarker)
+{
+    QFont font;
+    font.setPointSize(9);
+    const QFontMetrics fm(font);
+    constexpr int left_x = 80;
+    constexpr int right_limit = 300;
+    constexpr int start_y = 6;
+    constexpr int margin = 6;
+
+    // Single item is centered on [left_x, right_limit], not [0, right_limit + margin].
+    const std::vector<LegendLayoutItem> one = {{0, "VALU"}};
+    const auto single = ComputeCenteredLegendLayout(one, fm, left_x, right_limit, start_y, margin);
+    ASSERT_EQ(single.positions.size(), 1u);
+    EXPECT_TRUE(single.overflow_label.isEmpty());
+    const int item_w = fm.height() * 3 / 2 + fm.horizontalAdvance("VALU");
+    EXPECT_EQ(single.positions[0].second.x(), left_x + std::max(0, (right_limit - left_x - item_w) / 2));
+
+    // Many items capped to 2 rows stay within 2 rows and emit "+N more" within bounds.
+    std::vector<LegendLayoutItem> many;
+    for (size_t i = 0; i < 20; ++i) many.push_back({i, QString("CURVE_%1").arg(i)});
+
+    const auto capped = ComputeCenteredLegendLayout(many, fm, left_x, right_limit, start_y, margin, 2);
+    EXPECT_LT(capped.positions.size(), many.size());
+    EXPECT_EQ(capped.last_row_y, start_y + fm.height() + margin);
+    const size_t hidden = many.size() - capped.positions.size();
+    EXPECT_EQ(capped.overflow_label, QString("+%1 more").arg(hidden));
+    EXPECT_GE(capped.overflow_pos.x(), left_x);
+    EXPECT_LE(capped.overflow_pos.x() + fm.horizontalAdvance(capped.overflow_label), right_limit);
 }
 
 // ============================================================================

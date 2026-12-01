@@ -22,8 +22,10 @@
 
 #pragma once
 
+#include <QFontMetrics>
 #include <QPainter>
 #include <QtWidgets/QWidget>
+#include <algorithm>
 
 #ifdef RCV_DISABLE_OPENGL
 typedef QWidget BasePlotWidget;
@@ -82,7 +84,7 @@ public:
     ~PlotGraph(){};
 
     void AddData(std::string name, QColor color, std::vector<WeightedPoint>&& data);
-    inline int smallwidth() const { return width() - left_space - margin; }
+    inline int smallwidth() const { return std::max(1, width() - left_space - margin); }
     inline double scaledwidth() const { return smallwidth() * xscale; }
     // The view spans [xmin, xmax] unless panned or zoomed; never an empty range.
     inline double xrange() const { return xmax > xmin ? xmax - xmin : 1; }
@@ -113,6 +115,8 @@ public:
         for (auto& name : names) setDisabled(name.first, name.second);
         update();
     }
+
+    void updateFontMetrics();
 
     std::vector<std::pair<std::string, bool>> getDisabled() const
     {
@@ -149,9 +153,10 @@ protected:
     std::vector<PlotCurve> curves;
 
 private:
-    const int bottom_space = 20;
-    const int top_space = 35;
-    const int left_space = 50;
+    QFont plotFont() const;
+    void updateFontMetrics(const QFontMetrics& fm);
+    int bottom_space = 20;
+    int left_space = 50;
     const int margin = 6;
     const int penwidth;
 };
