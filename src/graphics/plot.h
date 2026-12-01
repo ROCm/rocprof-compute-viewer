@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <QFontMetrics>
 #include <QPainter>
 #include <QtWidgets/QWidget>
 #include <algorithm>
@@ -153,6 +154,7 @@ protected:
 
 private:
     QFont plotFont() const;
+    void updateFontMetrics(const QFontMetrics& fm);
     int bottom_space = 20;
     int left_space = 50;
     const int margin = 6;

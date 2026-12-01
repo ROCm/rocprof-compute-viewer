@@ -183,12 +183,13 @@ QFont PlotGraph::plotFont() const
     return font;
 }
 
-void PlotGraph::updateFontMetrics()
+void PlotGraph::updateFontMetrics(const QFontMetrics& fm)
 {
-    const QFontMetrics fm(plotFont());
-    left_space = std::max(50, fm.horizontalAdvance("999.9M") + 2 * margin + ticksize);
-    bottom_space = std::max(20, fm.height() + 2 * margin);
+    left_space = std::max(50, fm.horizontalAdvance("999M") + margin + ticksize + 4);
+    bottom_space = std::max(20, fm.height() + margin);
 }
+
+void PlotGraph::updateFontMetrics() { updateFontMetrics(QFontMetrics(plotFont())); }
 
 void PlotGraph::wheelEvent(QWheelEvent* ev)
 {
@@ -267,8 +268,7 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     const QFont font = plotFont();
     painter.setFont(font);
     const QFontMetrics fm(font);
-    left_space = std::max(50, fm.horizontalAdvance("999.9M") + 2 * margin + ticksize);
-    bottom_space = std::max(20, fm.height() + 2 * margin);
+    updateFontMetrics(fm);
     const bool range_aligned = applyAlignedRange();
 
     painter.fillRect(rect(), bkgcolor);
@@ -300,12 +300,12 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
     for (size_t i = 0; i < curves.size(); ++i)
         if (!curves[i].disabled) legend_items.push_back({i, QString::fromStdString(curves[i].shortname)});
     const int min_plot_height = std::max(80, height() / 2);
-    const int max_last_row_y = height() - bottom_space - min_plot_height - 2 * fm.height() - margin;
+    const int max_last_row_y = height() - bottom_space - min_plot_height - fm.height() - margin;
     const int row_step = std::max(1, fm.height() + margin);
     const int max_legend_rows = max_last_row_y >= margin ? 1 + (max_last_row_y - margin) / row_step : 1;
     const LegendLayoutResult legend =
         ComputeCenteredLegendLayout(legend_items, fm, left_space, width() - margin, margin, margin, max_legend_rows);
-    const int top_space = std::max(35, legend.last_row_y + 2 * fm.height() + margin);
+    const int top_space = std::max(35, legend.last_row_y + fm.height() + margin);
 
     int start_y = height() - bottom_space;
     const bool has_plot_area = start_y > top_space && width() > left_space + margin;
@@ -387,7 +387,7 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
             int label_width = fm.horizontalAdvance(line.c_str());
             if (label_x >= label_end + margin && label_x + label_width <= width() - margin)
             {
-                painter.drawText(label_x, height() - margin - fm.descent(), line.c_str());
+                painter.drawText(label_x, height() - margin / 2 - fm.descent(), line.c_str());
                 label_end = label_x + label_width;
             }
 
@@ -395,7 +395,7 @@ void PlotGraph::paintEvent(QPaintEvent* ev)
             painter.drawLine(xpos, start_y - ticksize, xpos, start_y + ticksize);
         }
 
-        int divisions = std::max(1, std::min(yticks, plot_height / (2 * fm.height())));
+        int divisions = std::max(1, std::min(yticks, plot_height / std::max(1, 2 * fm.height())));
         double yview = double(plot_height) / divisions;
 
         std::array<char, 5> exp_char = {' ', 'K', 'M', 'G', 'T'};

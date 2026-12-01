@@ -149,8 +149,8 @@ void HotspotView::paintEvent(QPaintEvent* event)
     font.setPointSize(bottom_font_value);
     const QFontMetrics labelMetrics(font);
 
-    const int left_side_x = std::max(40, labelMetrics.horizontalAdvance("999.9M") + 2 * margin);
-    const int bottom_space = margin * 3 + 2 * labelMetrics.height();
+    const int left_side_x = std::max(40, labelMetrics.horizontalAdvance("99.9M") + margin + 4);
+    const int bottom_space = margin * 3 / 2 + 2 * labelMetrics.height();
     std::vector<LegendLayoutItem> legend_items;
     for (size_t i = 0; i < Config::TokenColors().size(); i++)
     {
@@ -160,19 +160,20 @@ void HotspotView::paintEvent(QPaintEvent* event)
         if (enabled) legend_items.push_back({i, QString::fromStdString(Config::TokenColors().at(i).name)});
     }
     const int min_plot_height = std::max(80, height() / 2);
-    const int max_last_row_y = height() - bottom_space - min_plot_height - font_height - labelMetrics.height() - margin;
+    const int max_last_row_y = height() - bottom_space - min_plot_height - font_height - margin;
     const int row_step = std::max(1, font_height + margin);
     const int max_legend_rows = max_last_row_y >= margin ? 1 + (max_last_row_y - margin) / row_step : 1;
     const LegendLayoutResult legend = ComputeCenteredLegendLayout(
         legend_items, legendMetrics, left_side_x, width() - margin, margin, margin, max_legend_rows
     );
-    const int top_space = legend.last_row_y + font_height + labelMetrics.height() + margin;
+    const int top_space = legend.last_row_y + font_height + margin;
 
     int start_y = height() - bottom_space;
     int width_x = std::max(0, width() - left_side_x - margin);
     const bool has_plot_area = start_y > top_space && width_x > 0;
     const int plot_height = std::max(1, start_y - top_space);
-    int num_divs = std::max(1, plot_height / std::max(80, 2 * labelMetrics.height()));
+    const int max_fitting_divs = std::max(1, plot_height / std::max(1, 2 * labelMetrics.height()));
+    int num_divs = std::min(max_fitting_divs, std::max(3, plot_height / 80));
     double bar_width = width_x / (2 * bins.size() + 1.0);
     double bar_wid_multiplier = 1.25;
 
@@ -266,7 +267,7 @@ void HotspotView::paintEvent(QPaintEvent* event)
             int label_x = xpos + bar_width / 2 - font_wid / 2;
             if (label_x >= label_end + margin && label_x + font_wid <= width() - margin)
             {
-                painter.drawText(label_x, start_y + margin + fm.ascent(), line.c_str());
+                painter.drawText(label_x, start_y + margin / 2 + fm.ascent(), line.c_str());
                 label_end = label_x + font_wid;
             }
             xpos += bar_width;
@@ -275,7 +276,7 @@ void HotspotView::paintEvent(QPaintEvent* event)
         // Draw code_line mid label
         std::string_view linen = "Code line number";
         painter.drawText(
-            width() / 2 - fm.horizontalAdvance(linen.data()) / 2, height() - margin - fm.descent(), linen.data()
+            width() / 2 - fm.horizontalAdvance(linen.data()) / 2, height() - margin / 2 - fm.descent(), linen.data()
         );
     }
     else

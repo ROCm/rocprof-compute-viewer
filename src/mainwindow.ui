@@ -59,6 +59,9 @@
          <property name="spacing">
           <number>6</number>
          </property>
+         <property name="sizeConstraint">
+          <enum>QLayout::SetMinimumSize</enum>
+         </property>
          <item>
           <layout class="QHBoxLayout" name="horizontalLayout" stretch="0,0,0,0,0">
            <property name="spacing">
@@ -339,14 +342,11 @@
           <layout class="QHBoxLayout" name="horizontalLayout_5"/>
          </item>
          <item>
-          <layout class="QGridLayout" name="horizontalLayout_8">
-           <property name="horizontalSpacing">
+          <layout class="QHBoxLayout" name="horizontalLayout_8">
+           <property name="spacing">
             <number>0</number>
            </property>
-           <property name="verticalSpacing">
-            <number>4</number>
-           </property>
-           <item row="0" column="0">
+           <item>
             <widget class="QLabel" name="label_9">
              <property name="sizePolicy">
               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
@@ -354,53 +354,57 @@
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="maximumSize">
+              <size>
+               <width>64</width>
+               <height>16777215</height>
+              </size>
+             </property>
              <property name="text">
               <string> Search </string>
              </property>
             </widget>
            </item>
-           <item row="0" column="1">
-            <widget class="QLineEdit" name="search_edit">
+           <item>
+            <widget class="QLineEdit" name="search_edit"/>
+           </item>
+           <item>
+            <widget class="QPushButton" name="prev_inst">
              <property name="sizePolicy">
-              <sizepolicy hsizetype="Ignored" vsizetype="Fixed">
+              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                <horstretch>0</horstretch>
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="maximumSize">
+              <size>
+               <width>50</width>
+               <height>16777215</height>
+              </size>
+             </property>
+             <property name="text">
+              <string> Prev </string>
+             </property>
             </widget>
            </item>
-           <item row="1" column="0" colspan="2">
-            <layout class="QHBoxLayout" name="searchNavigationLayout" stretch="1,1">
-             <property name="spacing">
-              <number>6</number>
+           <item>
+            <widget class="QPushButton" name="next_inst">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
              </property>
-             <item>
-              <widget class="QPushButton" name="prev_inst">
-               <property name="sizePolicy">
-                <sizepolicy hsizetype="Ignored" vsizetype="Fixed">
-                 <horstretch>0</horstretch>
-                 <verstretch>0</verstretch>
-                </sizepolicy>
-               </property>
-               <property name="text">
-                <string>Prev</string>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QPushButton" name="next_inst">
-               <property name="sizePolicy">
-                <sizepolicy hsizetype="Ignored" vsizetype="Fixed">
-                 <horstretch>0</horstretch>
-                 <verstretch>0</verstretch>
-                </sizepolicy>
-               </property>
-               <property name="text">
-                <string>Next</string>
-               </property>
-              </widget>
-             </item>
-            </layout>
+             <property name="maximumSize">
+              <size>
+               <width>50</width>
+               <height>16777215</height>
+              </size>
+             </property>
+             <property name="text">
+              <string> Next </string>
+             </property>
+            </widget>
            </item>
           </layout>
          </item>
@@ -443,6 +447,9 @@
          <string>Plots</string>
         </attribute>
         <layout class="QVBoxLayout" name="verticalLayout_7" stretch="0">
+         <property name="sizeConstraint">
+          <enum>QLayout::SetMinimumSize</enum>
+         </property>
          <item>
           <layout class="QVBoxLayout" name="verticalLayout" stretch="0,1,0,0">
            <property name="spacing">
